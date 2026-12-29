@@ -22,15 +22,20 @@ export default function CanvasDrawGame() {
     const players = useSelector(getPresenceUsers);
     const isGameOwner = useSelector(selectGameOwner);
     const canvasChannel = `canvas:${gameCode}`;
-    const [isTimerActive, setIsTimerActive] = useState(false);
-    const [isEditable, setIsEditable] = useState(true);
+    const [isTimerActive, setIsTimerActive] = useState(true);
     const [isNewGamePrompt, setIsNewGamePrompt] = useState(true);
+    const [prevTimerDeps, setPrevTimerDeps] = useState({ word, turn, winner });
+    const isEditable = playerName == turn;
 
-    useEffect(() => {
+    if (prevTimerDeps.word !== word || prevTimerDeps.turn !== turn || prevTimerDeps.winner !== winner) {
+        const wordOrTurnChanged = prevTimerDeps.word !== word || prevTimerDeps.turn !== turn;
+        setPrevTimerDeps({ word, turn, winner });
         if (winner) {
             setIsTimerActive(false);
+        } else if (wordOrTurnChanged) {
+            setIsTimerActive(true);
         }
-    }, [winner])
+    }
 
     /**
      * If game owner quits and only 1 person is left,
@@ -40,13 +45,7 @@ export default function CanvasDrawGame() {
         if (players.length === 1 && turn !== '' && turn !== playerName) {
             onNextClick();
         }
-
-        setIsEditable(playerName == turn);
     }, [players, turn, playerName]);
-
-    useEffect(() => {
-        setIsTimerActive(true);
-    }, [word, turn]);
 
     function onTimerCompleted() {
         setIsTimerActive(false);

@@ -3,7 +3,7 @@ import '../../App.css';
 import { useEffect } from 'react';
 
 import Logo from '../common/Logo';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import { useDispatch, useSelector } from 'react-redux';
 import { listGames } from '../lobby/lobbySlice';
 

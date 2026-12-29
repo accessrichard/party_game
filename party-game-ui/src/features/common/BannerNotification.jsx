@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { SOCKET_DISCONNECTED, SOCKET_ERROR } from '../phoenix/phoenixMiddleware';
 import Timer from './Timer';
@@ -7,15 +6,7 @@ export default function BannerNotification(props) {
 
     const { text = "Network Error. Trying to Reconnect" } = props;
     const socketStatus = useSelector(state => state.phoenix.socket.status);
-    const [isTimerActive, setIsTimerActive] = useState(false);
-
-    useEffect(() => {
-        if (socketStatus === SOCKET_DISCONNECTED || socketStatus === SOCKET_ERROR) {
-            setIsTimerActive(true)
-        } else {
-            setIsTimerActive(false)
-        }
-    }, [socketStatus]);
+    const isTimerActive = socketStatus === SOCKET_DISCONNECTED || socketStatus === SOCKET_ERROR;
 
 
     function onTimerCompleted() {

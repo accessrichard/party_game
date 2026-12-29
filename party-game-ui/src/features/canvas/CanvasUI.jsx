@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Timer from '../common/Timer';
 import ColorPallette from './ColorPallette';
 import Canvas from './Canvas';
 import GuessInput from './GuessInput';
 import GuessList from './GuessList';
-import usePrevious from '../usePrevious';
 import NewGamePrompt from '../common/NewGamePrompt';
 import WinnerList from './WinnerList';
 import useBackButtonBlock from '../useBackButtonBlock'
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { push } from "redux-first-history";
 import { channelPush } from '../phoenix/phoenixMiddleware';
 import { endGame, selectGameOwner } from '../lobby/lobbySlice';
@@ -82,14 +81,25 @@ export default function CanvasUI({
     const guesses = useSelector(state => state.canvas.guesses);
     const winners = useSelector(state => state.canvas.winners);
 
-    const [isBackButtonBlocked, setIsBackButtonBlocked] = useState(true);
     const [height, setHeight] = useState(0);
     const [width, setWidth] = useState(0);
     const [strokeStyle, setStrokeStyle] = useState("#000000");
+    const [prevTurn, setPrevTurn] = useState(turn);
 
-    useBackButtonBlock(isBackButtonBlocked);
+    if (prevTurn !== turn) {
+        setPrevTurn(turn);
+        if (minSize[0] > 0) {
+            setWidth(minSize[0]);
+        }
+        if (minSize[1] > 0) {
+            setHeight(minSize[1]);
+        }
+        setStrokeStyle("#000000");
+    }
 
-    const prevWord = usePrevious(word || '')
+    useBackButtonBlock(true);
+
+    const prevWordRef = useRef(word || '');
 
     function notifyLeave() {
         dispatch(channelPush(sendEvent(canvasChannel,
@@ -109,26 +119,15 @@ export default function CanvasUI({
     }, []);
 
     useEffect(() => {
-        if (prevWord != '' && word != '' && prevWord != word) {
+        const currentWord = word || '';
+        if (prevWordRef.current != '' && currentWord != '' && prevWordRef.current != currentWord) {
             clearCanvas('paint-canvas');
         }
-
-    }, [word, prevWord]);
-
-    useEffect(() => {
-        if (minSize[0] > 0) {
-            setWidth(minSize[0]);
-        }
-        if (minSize[1] > 0) {
-            setHeight(minSize[1])
-        }
-
-        setStrokeStyle("#000000");
-    }, [turn]);
+        prevWordRef.current = currentWord;
+    }, [word]);
 
     useEffect(() => {
         if (!isGameStarted) {
-            setIsBackButtonBlocked(false);
             dispatch(push('/lobby'))
         }
 
@@ -146,7 +145,6 @@ export default function CanvasUI({
     function onBackClick() {
         notifyLeave();
         dispatch(endGame());
-        setIsBackButtonBlocked(false);
         dispatch(push('/lobby'))
     }
 

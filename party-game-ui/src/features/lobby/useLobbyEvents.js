@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
     handlePopupMessage,
     handleJoin,
@@ -66,7 +66,7 @@ export default function useLobbyEvents() {
     const gameCode = useSelector(state => state.lobby.gameCode);
     const socketStatus = useSelector(state => state.phoenix.socket.status);
     usePhoenixEvents(`lobby:${gameCode}`, events, { isPersisted: true });
-    const [isDisconnected, setIsDisconnected] = useState(false);
+    const isDisconnectedRef = useRef(false);
     /**
      * If the client goes offline, we need to elect a new game owner.
      * If the client comes back online, sync the new game owner.
@@ -78,8 +78,8 @@ export default function useLobbyEvents() {
             return;
         }
 
-        if (socketStatus === SOCKET_CONNECTED && isDisconnected) {
-            setIsDisconnected(false);
+        if (socketStatus === SOCKET_CONNECTED && isDisconnectedRef.current) {
+            isDisconnectedRef.current = false;
             dispatch(channelPush({
                 topic: `lobby:${gameCode}`,
                 event: "handle_reconnect"
@@ -87,10 +87,10 @@ export default function useLobbyEvents() {
             return;
         }
 
-        if (socketStatus === SOCKET_DISCONNECTED && !isDisconnected) {
-            setIsDisconnected(true);
+        if (socketStatus === SOCKET_DISCONNECTED && !isDisconnectedRef.current) {
+            isDisconnectedRef.current = true;
             return;
         }
 
-    }, [socketStatus, isDisconnected])
+    }, [socketStatus, dispatch, gameCode])
 }

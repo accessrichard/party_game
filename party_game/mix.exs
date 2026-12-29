@@ -5,7 +5,7 @@ defmodule PartyGame.MixProject do
     [
       app: :party_game,
       version: "0.1.0",
-      elixir: "~> 1.19",
+      elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -33,24 +33,24 @@ defmodule PartyGame.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:phoenix, "~> 1.8.1"},
-      {:phoenix_ecto, "~> 4.6.5"},
-      {:ecto_sql, "~> 3.13.2"},
-      {:postgrex, ">= 0.21.1"},
-      {:phoenix_html, "~> 4.3"},
+      {:phoenix, "~> 1.8.19"},
+      {:phoenix_ecto, "~> 4.7"},
+      {:ecto_sql, "~> 3.15"},
+      {:postgrex, ">= 0.23.1"},
+      {:phoenix_html, "~> 4.4"},
       {:phoenix_view, "~> 2.0"},
-      {:phoenix_live_reload, "~> 1.6", only: :dev},
-      {:phoenix_live_view, "~> 1.1.15", override: true},
+      {:phoenix_live_reload, "~> 1.7", only: :dev},
+      {:phoenix_live_view, "~> 1.2"},
       {:floki, "~> 0.38", only: :test},
-      {:phoenix_live_dashboard, "~> 0.8.7"},
+      {:phoenix_live_dashboard, "~> 0.9"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
-      {:swoosh, "~> 1.19.8"},
-      {:telemetry_metrics, "~> 1.1"},
-      {:telemetry_poller, "~> 1.1"},
-      {:gettext, "~> 1.0"},
-      {:jason, "~> 1.4.4"},
-      {:bandit, "~> 1.8"},
-      {:cachex, "~> 4.1.1"}
+      {:swoosh, "~> 1.32"},
+      {:telemetry_metrics, "~> 1.2"},
+      {:telemetry_poller, "~> 1.3"},
+      {:gettext, "~> 1.1"},
+      {:jason, "~> 1.4.5"},
+      {:bandit, "~> 1.16"},
+      {:cachex, "~> 4.1"}
     ]
   end
 

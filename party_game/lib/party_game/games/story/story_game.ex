@@ -4,8 +4,6 @@ defmodule PartyGame.Games.Story.StoryGame do
   alias PartyGame.FileLoader
   alias PartyGame.Lobby
 
-  require Logger
-
   @stories_path "./lib/party_game/games/story/prebuilt"
 
   def create(%Story{} = story \\ %Story{}, options \\ %{}) do

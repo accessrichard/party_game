@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
-
-import usePrevious from '../usePrevious';
+import { useEffect, useRef, useState } from 'react';
 
 function formatTime(seconds, timeFormat) {
-    const time = new Date(seconds * 1000).toISOString();
+    const time = new Date(Math.max(0, seconds) * 1000).toISOString();
     if (timeFormat === "seconds") {
         return time.substring(17, 19);
     }
@@ -41,49 +39,55 @@ export default function Timer(props) {
     } = props;
 
     const [seconds, setSeconds] = useState(isIncrement ? 0 : numberSeconds);
-    const [startDateInternal, setStartDateInternal] = useState(startDate);
-    const prevActive = usePrevious(isActive);
-
-    /// If you:
-    ///  setIsActive(true); setIsActive(false); setIsActive(true); 
-    /// react will batch those ops and the result will be a skipping
-    /// of the value false. prevRestartKey is a hack to force re-render
-    /// by assigning a new rand value like new Date().toISOString
-    const prevRestartKey = usePrevious(restartKey);
+    const startDateRef = useRef(startDate);
+    const prevActiveRef = useRef(false);
+    const prevRestartKeyRef = useRef(restartKey);
+    const onTimerCompletedRef = useRef(onTimerCompleted);
+    const onStartDateSetRef = useRef(onStartDateSet);
 
     useEffect(() => {
-        setStartDateInternal(startDate);
+        onTimerCompletedRef.current = onTimerCompleted;
+        onStartDateSetRef.current = onStartDateSet;
+    });
+
+    useEffect(() => {
+        if (startDate !== null) {
+            startDateRef.current = startDate;
+        }
     }, [startDate]);
 
     useEffect(() => {
-        if ((!prevActive && isActive) || prevRestartKey !== restartKey) {
+        if ((!prevActiveRef.current && isActive) || prevRestartKeyRef.current !== restartKey || (isActive && startDateRef.current === null)) {
             const date = new Date();
             if (isIncrement) {
                 date.setSeconds(date.getSeconds() - 1);
             }
 
-            setStartDateInternal(date);
-            onStartDateSet && onStartDateSet(date);
+            startDateRef.current = date;
+            onStartDateSetRef.current && onStartDateSetRef.current(date);
         }
 
-        let interval = null;
+        prevActiveRef.current = isActive;
+        prevRestartKeyRef.current = restartKey;
 
-        if (isActive) {
-            interval = setInterval(() => {
-                setSeconds(isIncrement ? getDateDiff(startDateInternal) : numberSeconds - getDateDiff(startDateInternal));
-            }, 1000);
-        } else {
-            clearInterval(interval);
+        if (!isActive) {
+            return;
         }
 
-        if (isTimerComplete(startDateInternal, numberSeconds, isIncrement)) {
-            onTimerCompleted && onTimerCompleted();
-            const date = new Date();
-            setStartDateInternal(date.setSeconds(date.getSeconds() + 1));
-        }
+        const interval = setInterval(() => {
+            const diff = getDateDiff(startDateRef.current);
+            setSeconds(isIncrement ? diff : numberSeconds - diff);
+
+            if (isTimerComplete(startDateRef.current, numberSeconds, isIncrement)) {
+                onTimerCompletedRef.current && onTimerCompletedRef.current();
+                const date = new Date();
+                date.setSeconds(date.getSeconds() + 1);
+                startDateRef.current = date;
+            }
+        }, 1000);
 
         return () => clearInterval(interval);
-    }, [isActive, seconds, prevActive, numberSeconds, startDateInternal, isIncrement]);
+    }, [isActive, restartKey, numberSeconds, isIncrement]);
 
     return (
         <>

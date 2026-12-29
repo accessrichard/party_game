@@ -37,19 +37,21 @@ export default function MultipleChoiceCreate(props) {
     const dispatch = useDispatch();
     const formRef = useRef(null);
 
-    const [form, setForm] = useState(defaultState);
+    const [form, setForm] = useState(() => (game ? addDefaultFormErrors(game) : defaultState));
+    const [prevGame, setPrevGame] = useState(game);
     const [isGenServerDebounced, setIsGenServerDebounced] = useState(false);
     const selectedGame = useSelector(state => state.lobby.selectedGame);
     const gameCode = useSelector(state => state.lobby.gameCode);
     const gameChannel = `game:${gameCode}`;
 
-    useEffect(() => {
+    if (prevGame !== game) {
+        setPrevGame(game);
         if (game) {
             setForm(addDefaultFormErrors(game));
         } else {
             setForm(defaultState);
         }
-    }, [game]);
+    }
 
     function handleChanges(e, index) {
         let newForm = { ...form, ...{ questions: [...form.questions] } };

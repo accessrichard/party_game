@@ -12,24 +12,27 @@ export default function NewGamePrompt(props) {
         text = "Waiting For Players ",
         header = "" } = props;
 
-    const [isTimerActive, setIsTimerActive] = useState(false);
+    const [isTimerActive, setIsTimerActive] = useState(isNewGamePrompt);
     const [isTimerVisible, setIsTimerVisible] = useState(false);
     const [countDownMessage, setCountDownMessage] = useState(text);
-    const [countDownSeconds, setCountDownSeconds] = useState(seconds);
+    const [prevProps, setPrevProps] = useState({ isNewGamePrompt, text });
 
     const presenceList = useSelector(getPresences);
 
-    useEffect(() => {
-        setIsTimerActive(isNewGamePrompt);
-    }, [isNewGamePrompt]);
+    if (prevProps.isNewGamePrompt !== isNewGamePrompt || prevProps.text !== text) {
+        const promptChanged = prevProps.isNewGamePrompt !== isNewGamePrompt;
+        const textChanged = prevProps.text !== text;
+        setPrevProps({ isNewGamePrompt, text });
+        if (promptChanged) {
+            setIsTimerActive(isNewGamePrompt);
+        }
+        if (textChanged) {
+            setCountDownMessage(text);
+        }
+    }
 
-    useEffect(() => {
-        setCountDownMessage(text);
-    }, [text]);
-
-    const getMissingPlayers = useCallback(() => {
-        return presenceList.filter(presence => presence.location != "game").map(x => x.name)
-    }, [presenceList]);
+    const missingPlayersCount = presenceList.filter(presence => presence.location != "game").length;
+    const countDownSeconds = missingPlayersCount === 0 ? 2 : seconds;
 
     const onTimerCompleted = useCallback(() => {
         if (isTimerActive) {
@@ -41,16 +44,14 @@ export default function NewGamePrompt(props) {
 
     useEffect(() => {
         if (presenceList.length === 1) {
-            onTimerCompleted();
-            return;
+            const timer = setTimeout(() => {
+                onTimerCompleted();
+            }, 0);
+            return () => clearTimeout(timer);
         }
 
         //// Sometimes events are lost if they are sent right after channelJoin.        
-        if (getMissingPlayers().length === 0) {
-
-            setCountDownSeconds(2)
-            setCountDownMessage("Waiting For Players ")
-
+        if (missingPlayersCount === 0) {
             const timer = setTimeout(() => {
                 setCountDownMessage("Ready")
                 setIsTimerVisible(false);
@@ -65,7 +66,7 @@ export default function NewGamePrompt(props) {
 
             return () => clearTimeout(timer);
         }
-    }, [getMissingPlayers, onTimerCompleted, presenceList]);
+    }, [missingPlayersCount, onTimerCompleted, presenceList.length]);
 
 
     return (

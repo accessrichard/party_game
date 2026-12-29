@@ -23,7 +23,14 @@ export default function CanvasDrawGame() {
     const players = useSelector(getPresenceUsers);
     const [isTimerActive, setIsTimerActive] = useState(false);
     const [isNewGamePrompt, setIsNewGamePrompt] = useState(true);
-    
+    const timerResetKey = `${word}:${turn}:${isNewGamePrompt}`;
+    const [prevTimerResetKey, setPrevTimerResetKey] = useState(timerResetKey);
+
+    if (prevTimerResetKey !== timerResetKey) {
+        setPrevTimerResetKey(timerResetKey);
+        setIsTimerActive(!isNewGamePrompt);
+    }
+
     /**
      * If game owner quits and only 1 person is left,
      * and its not their turn, make it their turn.
@@ -34,10 +41,6 @@ export default function CanvasDrawGame() {
         }
 
     }, [players, turn, playerName]);
-
-    useEffect(() => {
-        setIsTimerActive(!isNewGamePrompt);
-    }, [word, turn, isNewGamePrompt]);
 
 
     function onTimerCompleted() {

@@ -1,6 +1,6 @@
 import { channelPush } from '../phoenix/phoenixMiddleware';
-import { NavLink } from 'react-router-dom';
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { NavLink } from 'react-router';
+import { useEffect, useMemo, useCallback } from 'react';
 import {
     changeGame,
     handlePopupMessage,
@@ -19,7 +19,6 @@ import { push } from "redux-first-history";
 import useVisibilityChangeTracking from '../useVisibilityChangeTracking';
 
 export default function Lobby() {
-    const [isTimerActive, setIsTimerActive] = useState(false);
     const dispatch = useDispatch();
     const gameCode = useSelector(state => state.lobby.gameCode);
     const gameOwner = useSelector(state => state.lobby.gameOwner);
@@ -47,11 +46,6 @@ export default function Lobby() {
             event: "presence_location",
             data: { location: "lobby" }
         }));
-    }, []);
-
-    useEffect(() => {
-        setIsTimerActive(true);
-        return () => { setIsTimerActive(false); };
     }, []);
 
     useEffect(() => {
@@ -132,7 +126,7 @@ export default function Lobby() {
 
             <span className="font-14px">
                 <Timer
-                    isActive={isTimerActive}
+                    isActive={true}
                     onTimerCompleted={onLobbyTimeout}
                     numberSeconds={import.meta.env.LOBBY_IDLE_TIMEOUT || 1800} />
             </span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import CreativeControls from './CreativeControls';
 import SelectGameType from './SelectGameType';
 import { useDispatch } from 'react-redux';
@@ -19,16 +19,19 @@ import {
 export default function OneWordCreate({ game, defaultState }) {
     const dispatch = useDispatch();
     const formRef = useRef(null);
-    const [form, setForm] = useState({ ...defaultState });    
+    const [form, setForm] = useState(() =>
+        game ? { ...game, errors: defaultState.errors } : { ...defaultState, words: [""] }
+    );
+    const [prevGame, setPrevGame] = useState(game);
 
-    useEffect(() => {
+    if (prevGame !== game) {
+        setPrevGame(game);
         if (game) {
             setForm({ ...game, errors: defaultState.errors });
         } else {
-            setForm({ ...defaultState, ...{ words: [""] } });
+            setForm({ ...defaultState, words: [""] });
         }
-
-    }, [game]);
+    }
 
     function handleChanges(e, index) {
         const input = toFieldObject(e);

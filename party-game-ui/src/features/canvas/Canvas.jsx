@@ -31,21 +31,6 @@ export default function Canvas({ color, isEditable, onDraw, width, height, comma
         context.lineWidth = 2;
     }, []);
 
-    useEffect(() => {
-        const canvas = canvasRef.current;
-        if (isEditable) {
-            canvas.addEventListener('pointerdown', mouseDown);
-            canvas.addEventListener('pointermove', mouseMove);
-            canvas.addEventListener('pointerup', mouseUp);
-        }
-
-        return () => {
-            canvas.removeEventListener('pointerdown', mouseDown);
-            canvas.removeEventListener('pointermove', mouseMove);
-            canvas.removeEventListener('pointerup', mouseUp);
-        }
-    }, [isEditable]);
-
     function mouseDown(event) {
         store.isDrawing = true;
         const context = canvasRef.current.getContext("2d");
@@ -78,6 +63,21 @@ export default function Canvas({ color, isEditable, onDraw, width, height, comma
 
     useEffect(() => {
         const canvas = canvasRef.current;
+        if (isEditable) {
+            canvas.addEventListener('pointerdown', mouseDown);
+            canvas.addEventListener('pointermove', mouseMove);
+            canvas.addEventListener('pointerup', mouseUp);
+        }
+
+        return () => {
+            canvas.removeEventListener('pointerdown', mouseDown);
+            canvas.removeEventListener('pointermove', mouseMove);
+            canvas.removeEventListener('pointerup', mouseUp);
+        }
+    }, [isEditable]);
+
+    useEffect(() => {
+        const canvas = canvasRef.current;
         if (width > 100) {
             canvas.width = width;
         }
@@ -103,10 +103,6 @@ export default function Canvas({ color, isEditable, onDraw, width, height, comma
             onColorChange && onColorChange(command.value);
         }
     }
-
-    useEffect(() => {        
-        commands.forEach(command => onCommand(command));
-    }, [commands]);
 
     function onCommand(command) {
         const canvas = canvasRef.current;
@@ -135,6 +131,10 @@ export default function Canvas({ color, isEditable, onDraw, width, height, comma
                 : context[command.command](...command.value);
         }
     }
+
+    useEffect(() => {        
+        commands.forEach(command => onCommand(command));
+    }, [commands]);
 
     return (
         <div>

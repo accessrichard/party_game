@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 const HAPPY_FACE_SVG_COUNT = 3;
 const SAD_FACE_SVG_COUNT = 6;
@@ -16,12 +16,13 @@ const randomFace = (isHappy) => {
 const Faces = (props) => {
 
     const { isHappy, className } = props;
-    const [face, setFace] = useState("");
+    const [face, setFace] = useState(() => randomFace(isHappy));
+    const [prevIsHappy, setPrevIsHappy] = useState(isHappy);
 
-    useEffect(() => {
+    if (prevIsHappy !== isHappy) {
+        setPrevIsHappy(isHappy);
         setFace(randomFace(isHappy));
-        return () => setFace("");
-    }, [isHappy])
+    }
 
     return (
         <>

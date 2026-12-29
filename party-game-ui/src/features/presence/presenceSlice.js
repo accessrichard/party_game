@@ -1,4 +1,4 @@
-import { createSelector, createSlice, current } from '@reduxjs/toolkit';
+import { createSelector, createSlice } from '@reduxjs/toolkit';
 
 import { Presence } from "phoenix";
 

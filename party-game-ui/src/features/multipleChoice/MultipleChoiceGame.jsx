@@ -3,10 +3,9 @@ import Answers from './Answers';
 import Faces from '../common/Faces';
 import Flash from '../common/Flash';
 import Timer from '../common/Timer';
-import usePrevious from '../usePrevious';
 import useBackButtonBlock from '../useBackButtonBlock';
 import NewGamePrompt from '../common/NewGamePrompt';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { push } from "redux-first-history";
 import { channelPush } from '../phoenix/phoenixMiddleware';
 import { toServerSettings } from './settingsApi';
@@ -92,8 +91,68 @@ export default function MultipleChoiceGame() {
     const [isStartGamePrompt, setIsStartGamePrompt] = useState(true);
 
     const isDisabled = isQuestionAnswered || !isRoundStarted || correct !== "" || isWrong;
-    const prevRound = usePrevious(round);
     const gameChannel = `game:${gameCode}`;
+
+    const [prevSync, setPrevSync] = useState({
+        gameCode,
+        startCountdown,
+        nextQuestionTime: settings.nextQuestionTime,
+        isRoundStarted,
+        questionTime: settings.questionTime,
+        round
+    });
+
+    if (
+        prevSync.gameCode !== gameCode ||
+        prevSync.startCountdown !== startCountdown ||
+        prevSync.nextQuestionTime !== settings.nextQuestionTime ||
+        prevSync.isRoundStarted !== isRoundStarted ||
+        prevSync.questionTime !== settings.questionTime ||
+        prevSync.round !== round
+    ) {
+        const gameCodeChanged = prevSync.gameCode !== gameCode;
+        const countdownChanged = prevSync.startCountdown !== startCountdown || prevSync.nextQuestionTime !== settings.nextQuestionTime;
+        const roundChanged = prevSync.round !== round;
+        const roundStateChanged = prevSync.isRoundStarted !== isRoundStarted || prevSync.questionTime !== settings.questionTime || roundChanged;
+        const isRoundStartedChanged = prevSync.isRoundStarted !== isRoundStarted;
+
+        setPrevSync({
+            gameCode,
+            startCountdown,
+            nextQuestionTime: settings.nextQuestionTime,
+            isRoundStarted,
+            questionTime: settings.questionTime,
+            round
+        });
+
+        if (gameCodeChanged) {
+            setIsStartGamePrompt(true);
+        }
+
+        if (countdownChanged && startCountdown) {
+            setTimerSeconds(settings.nextQuestionTime);
+            setIsTimerActive(true);
+        }
+
+        if (roundStateChanged) {
+            if (isRoundStarted) {
+                setIsStartGamePrompt(false);
+            }
+
+            if (isRoundStarted && !roundChanged) {
+                setTimerSeconds(settings.questionTime);
+                setIsTimerActive(true);
+            } else if (roundChanged && isRoundStarted) {
+                setTimerSeconds(settings.questionTime);
+                setIsTimerActive(new Date());
+                setIsQuestionAnswered(false);
+            }
+        }
+
+        if (isRoundStartedChanged && !isRoundStarted && !startCountdown) {
+            setIsTimerActive(false);
+        }
+    }
 
     usePhoenixChannel(gameChannel, { name: playerName });
     usePhoenixEvents(gameChannel, events);
@@ -101,54 +160,13 @@ export default function MultipleChoiceGame() {
 
     useEffect(() => {
         dispatch(resetGame());
-        setIsStartGamePrompt(true);
-        
+
         dispatch(channelPush({
             topic: `lobby:${gameCode}`,
             event: "presence_location",
             data: { location: "game" }
         }));
     }, [dispatch, gameCode]);
-
-    /**
-     * Sets a countdown timer after a question is answered
-     * correctly or timed out...allowing users to see the
-     * correct answer.
-     */
-    useEffect(() => {
-        if (startCountdown) {
-            setTimerSeconds(settings.nextQuestionTime);
-            setIsTimerActive(true);
-        }
-    }, [startCountdown, settings.nextQuestionTime]);
-
-
-    /**
-     * Ensures the timer is going when a round is started
-     * and reset on new rounds.
-     */
-    useEffect(() => {
-        if (isRoundStarted) {
-            setIsStartGamePrompt(false);
-        }
-
-
-        if (isRoundStarted && round === prevRound) {
-            setTimerSeconds(settings.questionTime);
-            setIsTimerActive(true);
-        } else if (round !== prevRound && isRoundStarted) {
-            /// Force reset of timer when round changes
-            /// since timers can go out of sync across players.
-            setIsTimerActive(new Date());
-            setIsQuestionAnswered(false);
-        }
-    }, [isRoundStarted, settings.questionTime, round, prevRound]);
-
-     useEffect(() => {
-        if (!isRoundStarted) {
-            setIsTimerActive(false);
-        }
-    }, [isRoundStarted]);
 
     useEffect(() => {
         if (isQuit) {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
     toFieldObject
 } from '../creative/creative';
@@ -70,17 +70,34 @@ export default function StoryGame() {
     const isGameOwner = useSelector(selectGameOwner);
 
     const [isStartGamePrompt, setIsStartGamePrompt] = useState(true);
-    const [isBackButtonBlocked, setIsBackButtonBlocked] = useState(true);
     const storyChannel = `story:${gameCode}`;
     const [form, setForm] = useState(defaultForm);
+    const [prevTokens, setPrevTokens] = useState(tokens);
+
+    if (prevTokens !== tokens) {
+        setPrevTokens(tokens);
+        if (tokens && tokens.length > 0) {
+            setIsStartGamePrompt(false);
+            setForm(prev => ({ ...prev, inputs: tokens }));
+        }
+    }
 
     usePhoenixChannel(storyChannel, { name: playerName }, { persisted: false });
     usePhoenixEvents(storyChannel, events);
-    useBackButtonBlock(isBackButtonBlocked);
+    useBackButtonBlock(true);
+
+    const onQuitClick = useCallback((e) => {
+        if (e) {
+            dispatch(channelPush(sendEvent(storyChannel, {}, "end_game")));
+        }
+
+        dispatch(endGame());
+        dispatch(reset());
+        dispatch(push('/lobby'));
+    }, [dispatch, storyChannel]);
 
     useEffect(() => {
         dispatch(reset());
-        setIsStartGamePrompt(true);
         dispatch(channelPush({
             topic: `lobby:${gameCode}`,
             event: "presence_location",
@@ -91,9 +108,11 @@ export default function StoryGame() {
 
     useEffect(() => {
         if (forceQuit) {
-            onQuitClick();
+            dispatch(endGame());
+            dispatch(reset());
+            dispatch(push('/lobby'));
         }
-    }, [forceQuit])
+    }, [forceQuit, dispatch])
 
     useEffect(() => {
         if (!gameCode) {
@@ -101,15 +120,6 @@ export default function StoryGame() {
         }
 
     }, [gameCode])
-
-
-    useEffect(() => {
-        if (tokens && tokens.length > 0) {
-            setIsStartGamePrompt(false);
-            const newForm = { ...form, inputs: tokens }
-            setForm(newForm)
-        }
-    }, [tokens]);
 
     function getGame() {
         const matching = games.find(x => x.game.name === selectedGame.name);
@@ -128,18 +138,8 @@ export default function StoryGame() {
             setForm(newForm);
         }
     }
-    
-    const onQuitClick = useCallback((e) => {
-        if (e) {
-            dispatch(channelPush(sendEvent(storyChannel, {}, "end_game")));
-        }
 
-        dispatch(endGame());
-        setIsBackButtonBlocked(false);
-        dispatch(reset());
-        dispatch(push('/lobby'));
-    }, [dispatch, storyChannel]);
-     const onTimerCompleted = useCallback(() => {
+    const onTimerCompleted = useCallback(() => {
         if (!isOver) {
             dispatch(channelPush(sendEvent(storyChannel, {
                 tokens: form.inputs,

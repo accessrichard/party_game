@@ -43,7 +43,7 @@ export function isSessionStrorageEnabled() {
     try {
         sessionStorage.setItem("test", null);
         sessionStorage.removeItem("test");
-    } catch (e) {
+    } catch {
         return false;
     }
 }

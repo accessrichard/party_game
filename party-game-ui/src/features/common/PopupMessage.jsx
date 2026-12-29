@@ -12,6 +12,10 @@ export default function PopupMessage() {
     const gameCode = useSelector(state => state.lobby.gameCode);
     const [isDisconnected, setIsDisconnected] = useState(false);
 
+    if (popupMessage.reason && popupMessage.type == "shutdown" && !isDisconnected) {
+        setIsDisconnected(true);
+    }
+
     useEffect(() => {
         if (!popupMessage.reason) {
             return;
@@ -19,7 +23,6 @@ export default function PopupMessage() {
 
         if (popupMessage.type == "shutdown") {
             dispatch(socketDisconnect());
-            setIsDisconnected(true);
         }
 
     }, [popupMessage]);

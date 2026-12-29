@@ -7,9 +7,9 @@ export default defineConfig({
   build: {
     outDir: "../party_game/priv/static",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        advancedChunks: {
+        codeSplitting: {
           groups: [{ name: 'vendor', test: /\/react(?:-dom)?/ }]
         }
       }

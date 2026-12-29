@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import CreativeControls from '../../creative/CreativeControls';
 import SelectGameType from '../../creative/SelectGameType';
 import { useDispatch } from 'react-redux';
@@ -45,14 +45,17 @@ export default function StoryCreate({ game, initialState }) {
     const dispatch = useDispatch();
     const formRef = useRef(null);
 
-    const [form, setForm] = useState({ ...defaultState, ...initialState });
+    const [form, setForm] = useState(() =>
+        game ? { ...game, errors: defaultState.errors } : { ...defaultState, ...initialState }
+    );
+    const [prevGame, setPrevGame] = useState(game);
 
-    useEffect(() => {
+    if (prevGame !== game) {
+        setPrevGame(game);
         if (game) {
             setForm({ ...game, errors: defaultState.errors });
         }
-
-    }, [game]);
+    }
 
     function handleChanges(e) {
         const input = toFieldObject(e);

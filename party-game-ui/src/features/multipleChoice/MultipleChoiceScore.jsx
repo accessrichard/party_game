@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Faces from '../common/Faces';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import Scores from '../common/Scores';
 import { getScores, resetGame } from './multipleChoiceSlice';
 import { push } from "redux-first-history";
@@ -27,17 +27,13 @@ function displayWinner(scores) {
 function MultipleChoiceScore() {
     const dispatch = useDispatch();
     const scores = useSelector(getScores);
-    const [confetti, setConfetti] = useState(new Date().toISOString())
+    const [confetti] = useState(() => new Date().toISOString())
     const clientGameMetaList = useSelector(clientGameList);
     const isGameStarted = useSelector(state => state.lobby.isGameStarted);
     const gameCode = useSelector(state => state.lobby.gameCode);
     const selectedGame = useSelector(state => state.lobby.selectedGame);
     const round = useSelector(state => state.multipleChoice.round);
     const gameChannel = `game:${gameCode}`;
-
-    useEffect(() => {
-        setConfetti(new Date().toISOString());
-    }, []);
 
     useEffect(() => {
         if (selectedGame.url && isGameStarted) {

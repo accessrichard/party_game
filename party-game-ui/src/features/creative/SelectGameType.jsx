@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { clientGameList } from '../lobby/lobbySlice';
 import { useSelector } from 'react-redux';
 
 
 export default function SelectGameType({ value = "multiple_choice", onSelectGameType }) {
     const [game, setGame] = useState(value);
+    const [prevValue, setPrevValue] = useState(value);
     const clientGameMetaList = useSelector(clientGameList);
 
-    useEffect(() => {
-        if (value) {
-            setGame(value);
-        }
-    }, [value]);
+    if (value && prevValue !== value) {
+        setPrevValue(value);
+        setGame(value);
+    }
     
     function onChange(e) {
         setGame(e.target.value);        

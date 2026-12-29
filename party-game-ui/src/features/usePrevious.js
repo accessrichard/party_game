@@ -1,10 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 
 export default function usePrevious(value) {
-    const ref = useRef();
-    useEffect(() => {
-      ref.current = value;
-    });
-    return ref.current;
-  }
+    const [tuple, setTuple] = useState([undefined, value]);
+
+    if (tuple[1] !== value) {
+        setTuple([tuple[1], value]);
+    }
+
+    return tuple[0];
+}
   

@@ -1,26 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router';
 import ReactGA4 from 'react-ga4';
-import {
-    useLocation
-} from "react-router-dom";
+
+const isEnabled = Boolean(import.meta.env.PROD && import.meta.env.VITE_GA4_MEASUREMENT_ID);
 
 export default function GoogleAnalytics() {
 
     const location = useLocation();
-    const [isEnabled, setIsEnabled] = useState(false);
-    
-    useEffect(() => {      
-        if (!import.meta.env.PROD) {
+
+    useEffect(() => {
+        if (!isEnabled) {
             return;
         }
 
-        if (!import.meta.env.VITE_GA4_MEASUREMENT_ID) {
-            return;
-        }
-        
-        setIsEnabled(true);
         ReactGA4.initialize(import.meta.env.VITE_GA4_MEASUREMENT_ID)
     }, []);
 
@@ -30,7 +23,7 @@ export default function GoogleAnalytics() {
         }
 
         ReactGA4.send({ hitType: 'pageview', page: location.pathname + location.search })
-    }, [isEnabled, location]);
+    }, [location]);
 
 
     return (

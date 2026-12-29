@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import InputError from '../common/InputError';
 import Logo from '../common/Logo';
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 
 function Join() {
     let { id } = useParams();
