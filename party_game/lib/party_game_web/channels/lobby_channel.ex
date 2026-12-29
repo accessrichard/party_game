@@ -13,6 +13,7 @@ defmodule PartyGameWeb.LobbyChannel do
   @channel_name "lobby:"
 
   @visibility_timer_name "visibility:"
+  @max_chat_length 500
 
   def channel_name, do: @channel_name
 
@@ -51,7 +52,6 @@ defmodule PartyGameWeb.LobbyChannel do
       })
 
     push(socket, "presence_state", Presence.list(socket))
-    IO.inspect(Presence.list(socket), label: "presence_state")
     player = Player.add_player(socket.assigns.name)
 
     config = Application.get_env(:party_game, PartyGameWeb.LobbyChannel)
@@ -73,7 +73,6 @@ defmodule PartyGameWeb.LobbyChannel do
     case Presence.get_by_key(socket.topic, socket.assigns.name) do
       %{metas: [meta | _]} ->
         new_meta = Map.merge(meta, %{location: Map.get(payload, "location")})
-        IO.inspect(new_meta, label: "presence_location")
         Presence.update(socket, socket.assigns.name, new_meta)
 
       _ ->
@@ -121,9 +120,15 @@ defmodule PartyGameWeb.LobbyChannel do
     {:noreply, socket}
   end
 
-   @impl true
-  def handle_in(@channel_name <> _room_name, payload, socket) do
-    broadcast(socket, "chat", payload)
+  @impl true
+  def handle_in(@channel_name <> _room_name, payload, socket) when is_map(payload) do
+    sanitized =
+      case Map.get(payload, "message") do
+        msg when is_binary(msg) -> Map.put(payload, "message", String.slice(msg, 0, @max_chat_length))
+        _ -> payload
+      end
+
+    broadcast(socket, "chat", sanitized)
     {:noreply, socket}
   end
 

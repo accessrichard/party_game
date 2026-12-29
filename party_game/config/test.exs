@@ -22,3 +22,6 @@ config :logger, level: :warning
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
+
+# Disable IP rate limiting during automated tests
+config :party_game, rate_limit_enabled: false

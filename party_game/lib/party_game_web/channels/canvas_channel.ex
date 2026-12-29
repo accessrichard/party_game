@@ -11,6 +11,12 @@ defmodule PartyGameWeb.CanvasChannel do
   alias PartyGame.ChannelWatcher
 
   @channel_name "canvas:"
+  @max_commands 200
+  @max_points_per_command 2_000
+  @max_words 200
+  @max_word_length 100
+  @max_guess_length 100
+  @valid_color_regex ~r/^(?:#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/
 
   @impl true
   def join(@channel_name <> room_name, payload, socket) do
@@ -46,14 +52,25 @@ defmodule PartyGameWeb.CanvasChannel do
   end
 
   @impl true
-  def handle_in("commands", payload, socket) do
-    Server.get_game(game_code(socket.topic))
-    |> CanvasGame.touch_expires()
-    |> Server.update_game()
+  def handle_in("commands", %{"commands" => commands}, socket) when is_list(commands) do
+    game_room = Server.get_game(game_code(socket.topic))
 
-    broadcast_from(socket, "commands", payload)
+    if can_draw?(game_room, socket.assigns[:name]) do
+      sanitized = sanitize_commands(commands)
+
+      if sanitized != [] do
+        game_room
+        |> CanvasGame.touch_expires()
+        |> Server.update_game()
+
+        broadcast_from(socket, "commands", %{"commands" => sanitized})
+      end
+    end
+
     {:noreply, socket}
   end
+
+  def handle_in("commands", _payload, socket), do: {:noreply, socket}
 
   @impl true
   def handle_in("size", payload, socket) do
@@ -103,14 +120,19 @@ defmodule PartyGameWeb.CanvasChannel do
   end
 
   @impl true
-  def handle_in("guess", payload, socket) do
+  def handle_in("guess", %{"guess" => guess} = payload, socket) when is_binary(guess) do
+    trimmed_guess = String.slice(guess, 0, @max_guess_length)
+
     game_room =
       Server.get_game(game_code(socket.topic))
-      |> CanvasGame.guess(Map.get(payload, "guess"), socket.assigns.name)
+      |> CanvasGame.guess(trimmed_guess, socket.assigns.name)
       |> CanvasGame.touch_expires()
       |> Server.update_game()
 
-    resp = Map.put(payload, "winner", game_room.game.winner)
+    resp =
+      payload
+      |> Map.put("guess", trimmed_guess)
+      |> Map.put("winner", game_room.game.winner)
 
     if game_room.game.winner != nil do
       cancel_timer(game_room)
@@ -120,14 +142,21 @@ defmodule PartyGameWeb.CanvasChannel do
     {:noreply, socket}
   end
 
+  def handle_in("guess", _payload, socket), do: {:noreply, socket}
+
   @impl true
   def handle_in("new_game", payload, socket) do
     Logger.debug("New Canvas Game #{socket.topic}")
     type = Map.get(payload, "type", "canvas")
     name = Map.get(payload, "name", "canvas_game")
-    words = Map.get(payload, "words", [])
+
+    words =
+      payload
+      |> Map.get("words", [])
+      |> sanitize_words()
+
     settings = Map.get(payload, "settings", %{})
-    round_time = Map.get(settings, "roundTime", 45)
+    round_time = clamp_round_time(Map.get(settings, "roundTime", 45))
     settings = Map.put(settings, "round_time", round_time)
 
     game_room =
@@ -244,4 +273,86 @@ defmodule PartyGameWeb.CanvasChannel do
     game_code = "#{@channel_name}#{game_room.room_name}"
     PartyGame.PartyGameTimer.cancel_timer(game_code)
   end
+
+  defp can_draw?(%GameRoom{game: nil}, _name), do: false
+
+  defp can_draw?(%GameRoom{game: game} = game_room, name) do
+    game.turn == name or length(Lobby.players(game_room, "canvas")) <= 1
+  end
+
+  defp sanitize_commands(commands) do
+    commands
+    |> Enum.take(@max_commands)
+    |> Enum.reduce([], fn cmd, acc ->
+      case sanitize_command(cmd) do
+        {:ok, valid} -> [valid | acc]
+        :invalid -> acc
+      end
+    end)
+    |> Enum.reverse()
+  end
+
+  defp sanitize_command(%{"command" => "strokeStyle", "value" => value})
+       when is_binary(value) do
+    if Regex.match?(@valid_color_regex, value) do
+      {:ok, %{"command" => "strokeStyle", "value" => value, "op" => "assign"}}
+    else
+      :invalid
+    end
+  end
+
+  defp sanitize_command(%{"command" => "beginPath"}) do
+    {:ok, %{"command" => "beginPath", "value" => nil, "op" => "function"}}
+  end
+
+  defp sanitize_command(%{"command" => "stroke"}) do
+    {:ok, %{"command" => "stroke", "value" => nil, "op" => "function"}}
+  end
+
+  defp sanitize_command(%{"command" => "clearRect"}) do
+    {:ok, %{"command" => "clearRect", "value" => nil, "op" => "function"}}
+  end
+
+  defp sanitize_command(%{"command" => "moveTo", "value" => [x, y]})
+       when is_number(x) and is_number(y) and x >= -10_000 and x <= 10_000 and y >= -10_000 and
+              y <= 10_000 do
+    {:ok, %{"command" => "moveTo", "value" => [x, y], "op" => "function"}}
+  end
+
+  defp sanitize_command(%{"command" => "lineTo", "value" => points}) when is_list(points) do
+    valid_points =
+      points
+      |> Enum.take(@max_points_per_command)
+      |> Enum.filter(fn
+        [x, y] when is_number(x) and is_number(y) ->
+          x >= -10_000 and x <= 10_000 and y >= -10_000 and y <= 10_000
+
+        _ ->
+          false
+      end)
+
+    {:ok, %{"command" => "lineTo", "value" => valid_points, "op" => "function"}}
+  end
+
+  defp sanitize_command(_), do: :invalid
+
+  defp sanitize_words(words) when is_list(words) do
+    words
+    |> Enum.take(@max_words)
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map(&String.slice(&1, 0, @max_word_length))
+  end
+
+  defp sanitize_words(_), do: []
+
+  defp clamp_round_time(val) when is_integer(val), do: val |> max(5) |> min(300)
+
+  defp clamp_round_time(val) when is_binary(val) do
+    case Integer.parse(val) do
+      {n, ""} -> clamp_round_time(n)
+      _ -> 45
+    end
+  end
+
+  defp clamp_round_time(_), do: 45
 end

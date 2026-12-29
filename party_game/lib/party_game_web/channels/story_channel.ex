@@ -9,6 +9,8 @@ defmodule PartyGameWeb.StoryChannel do
   alias PartyGame.{Server, Lobby}
 
   @channel_name "story:"
+  @max_tokens 500
+  @max_token_value_length 200
 
   def channel_name, do: @channel_name
 
@@ -53,7 +55,7 @@ defmodule PartyGameWeb.StoryChannel do
         else: payload
 
     settings = Map.get(payload, "settings", %{})
-    round_time = Map.get(settings, "roundTime", 60)
+    round_time = clamp_round_time(Map.get(settings, "roundTime", 60))
     settings = Map.put(settings, "round_time", round_time)
     payload = Map.put(payload, "settings", settings)
 
@@ -91,9 +93,13 @@ defmodule PartyGameWeb.StoryChannel do
   end
 
   @impl true
-  def handle_in("update_token", updated_token, socket) do
+  def handle_in("update_token", updated_token, socket) when is_map(updated_token) do
     game_room = Server.get_game(game_code(socket.topic))
-    updated_token = Map.put_new(updated_token, "updated_by", socket.assigns.name)
+
+    updated_token =
+      updated_token
+      |> sanitize_token_value()
+      |> Map.put_new("updated_by", socket.assigns.name)
 
     case updated?(game_room.game, updated_token) do
       true ->
@@ -117,12 +123,16 @@ defmodule PartyGameWeb.StoryChannel do
   end
 
   @impl true
-  def handle_in("update_tokens", updated_tokens, socket) do
+  def handle_in("update_tokens", updated_tokens, socket) when is_list(updated_tokens) do
     game_room = Server.get_game(game_code(socket.topic))
 
     new_tokens =
-      Enum.map(updated_tokens, fn token_map ->
+      updated_tokens
+      |> Enum.take(@max_tokens)
+      |> Enum.filter(&is_map/1)
+      |> Enum.map(fn token_map ->
         token_map
+        |> sanitize_token_value()
         |> Map.put("updated_by", socket.assigns.name)
         |> StoryToken.create_token()
       end)
@@ -145,11 +155,21 @@ defmodule PartyGameWeb.StoryChannel do
   end
 
   @impl true
-  def handle_in("submit_form", form, socket) do
+  def handle_in("submit_form", %{"tokens" => tokens}, socket) when is_list(tokens) do
     game_room = Server.get_game(game_code(socket.topic))
 
+    sanitized_tokens =
+      tokens
+      |> Enum.take(@max_tokens)
+      |> Enum.filter(&is_map/1)
+      |> Enum.map(fn token_map ->
+        token_map
+        |> sanitize_token_value()
+        |> StoryToken.create_token()
+      end)
+
     broadcast(socket, "handle_submit_form", %{
-      tokens: form["tokens"],
+      tokens: sanitized_tokens,
       name: game_room.game.name,
       turn: game_room.game.turn,
       type: game_room.game.type
@@ -158,8 +178,27 @@ defmodule PartyGameWeb.StoryChannel do
     {:noreply, socket}
   end
 
+  def handle_in("submit_form", _form, socket), do: {:noreply, socket}
+
   def updated?(%Story{} = story, new_token) do
     token = Enum.find(story.tokens, fn x -> x.id == new_token["id"] end)
     token && token.value !== new_token["value"]
   end
+
+  defp sanitize_token_value(%{"value" => value} = token_map) when is_binary(value) do
+    Map.put(token_map, "value", String.slice(value, 0, @max_token_value_length))
+  end
+
+  defp sanitize_token_value(token_map), do: token_map
+
+  defp clamp_round_time(val) when is_integer(val), do: val |> max(5) |> min(300)
+
+  defp clamp_round_time(val) when is_binary(val) do
+    case Integer.parse(val) do
+      {n, ""} -> clamp_round_time(n)
+      _ -> 60
+    end
+  end
+
+  defp clamp_round_time(_), do: 60
 end

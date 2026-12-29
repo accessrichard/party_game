@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { canvasWidth, canvasHeight } from './canvasUtils';
 
+const VALID_COLOR_REGEX = /^(?:#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+const MAX_POINTS_PER_COMMAND = 2000;
+
+function isValidCoord(n) {
+    return typeof n === 'number' && Number.isFinite(n) && n >= -10000 && n <= 10000;
+}
+
 const store = {
     drawing: [],
     displays: [],
@@ -93,47 +100,66 @@ export default function Canvas({ color, isEditable, onDraw, width, height, comma
     }, [color]);
 
 
-    /**
-     * Stroke style uses state since context.strokeStyle
-     * comes back as rgb which requires conversion to figure
-     * out what it is in relation to the pallette
-     */
-    function specialAssign(command) {
-        if (command.command == 'strokeStyle') {
-            onColorChange && onColorChange(command.value);
-        }
-    }
-
     function onCommand(command) {
+        if (!command || typeof command !== 'object') {
+            return;
+        }
+
         const canvas = canvasRef.current;
+        if (!canvas) {
+            return;
+        }
+
         const context = canvas.getContext("2d");
-        if (command.op === "assign") {
-            specialAssign(command, context);
-            context[command.command] = command.value;
-            return;
-        }
 
-        if (command.command === "lineTo") {
-            command.value.forEach((val) => {
-                context.lineTo(val[0], val[1]);
-            });
-            return;
-        }
-
-        if (command.command === "clearRect") {
-            context.clearRect(0, 0, canvas.width, canvas.height);
-            return;
-        }
-
-        if (command.op === "function") {
-            command.value == null
-                ? context[command.command]()
-                : context[command.command](...command.value);
+        switch (command.command) {
+            case "strokeStyle": {
+                if (typeof command.value === "string" && VALID_COLOR_REGEX.test(command.value)) {
+                    onColorChange && onColorChange(command.value);
+                    context.strokeStyle = command.value;
+                }
+                break;
+            }
+            case "beginPath": {
+                context.beginPath();
+                break;
+            }
+            case "moveTo": {
+                if (Array.isArray(command.value) && command.value.length === 2
+                    && isValidCoord(command.value[0]) && isValidCoord(command.value[1])) {
+                    context.moveTo(command.value[0], command.value[1]);
+                }
+                break;
+            }
+            case "lineTo": {
+                if (Array.isArray(command.value)) {
+                    const points = command.value.slice(0, MAX_POINTS_PER_COMMAND);
+                    points.forEach((val) => {
+                        if (Array.isArray(val) && val.length === 2
+                            && isValidCoord(val[0]) && isValidCoord(val[1])) {
+                            context.lineTo(val[0], val[1]);
+                        }
+                    });
+                }
+                break;
+            }
+            case "stroke": {
+                context.stroke();
+                break;
+            }
+            case "clearRect": {
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                break;
+            }
+            default:
+                break;
         }
     }
 
-    useEffect(() => {        
-        commands.forEach(command => onCommand(command));
+    useEffect(() => {
+        if (Array.isArray(commands)) {
+            commands.forEach(command => onCommand(command));
+        }
     }, [commands]);
 
     return (

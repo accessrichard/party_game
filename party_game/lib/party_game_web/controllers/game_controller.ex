@@ -13,14 +13,18 @@ defmodule PartyGameWeb.GameController do
   def create(conn, %{"player_name" => player_name}) do
     Logger.info("Create game for player: #{player_name}")
 
-    with %GameRoom{} = game_room <- Lobby.add_player(GameRoom.new(), player_name) do
-      game_room = Lobby.gen_room_name(game_room)
-      Server.start(game_room)
-
+    with %GameRoom{} = game_room <- Lobby.add_player(GameRoom.new(), player_name),
+         game_room = Lobby.gen_room_name(game_room),
+         {:ok, _pid} <- Server.start(game_room) do
       conn
       |> put_status(:created)
       |> render(:game, game_room: game_room)
     else
+      {:error, :max_rooms_reached} ->
+        conn
+        |> put_status(:service_unavailable)
+        |> render(:error, error: "Server is currently at capacity. Please try again shortly.")
+
       {:error, reason} ->
         conn
         |> put_status(:ok)

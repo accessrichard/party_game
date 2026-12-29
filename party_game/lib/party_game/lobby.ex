@@ -3,6 +3,9 @@ defmodule PartyGame.Lobby do
   alias PartyGame.Server
   alias PartyGame.Game.GameRoom
 
+  @max_players 20
+  @max_name_length 30
+
   def new(fields \\ []) do
     GameRoom.new(fields)
   end
@@ -27,7 +30,9 @@ defmodule PartyGame.Lobby do
     player_name = Map.get(player, "name")
 
     with {:ok, _} <- game_stopped(game_room),
+         {:ok, _} <- room_not_full(game_room),
          {:ok, _} <- required(player_name, "Player name"),
+         {:ok, _} <- valid_name_length(player_name),
          {:ok, _} <- name_taken(game_room, player_name) do
       %{
         game_room
@@ -41,7 +46,9 @@ defmodule PartyGame.Lobby do
 
   def add_player(%GameRoom{} = game_room, player_name) do
     with {:ok, _} <- game_stopped(game_room),
+         {:ok, _} <- room_not_full(game_room),
          {:ok, _} <- required(player_name, "Player name"),
+         {:ok, _} <- valid_name_length(player_name),
          {:ok, _} <- name_taken(game_room, player_name) do
       %{
         game_room
@@ -166,7 +173,22 @@ defmodule PartyGame.Lobby do
   defp game_stopped(%{started: true}), do: {:error, "Game is already started."}
   defp game_stopped(%{started: false}), do: {:ok, false}
 
+  defp room_not_full(%GameRoom{players: players}) when length(players) >= @max_players do
+    {:error, "Room is full."}
+  end
+
+  defp room_not_full(_), do: {:ok, :ok}
+
+  defp valid_name_length(name) when is_binary(name) do
+    if String.length(name) <= @max_name_length do
+      {:ok, name}
+    else
+      {:error, "Player name must be #{@max_name_length} characters or fewer."}
+    end
+  end
+
   defp required(nil, field), do: {:error, "#{field} is required"}
   defp required("", field), do: required(nil, field)
-  defp required(name, _field), do: {:ok, name}
+  defp required(name, _field) when is_binary(name), do: {:ok, name}
+  defp required(_, field), do: {:error, "#{field} must be a string"}
 end

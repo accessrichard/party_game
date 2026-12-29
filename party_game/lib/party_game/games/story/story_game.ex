@@ -5,15 +5,26 @@ defmodule PartyGame.Games.Story.StoryGame do
   alias PartyGame.Lobby
 
   @stories_path "./lib/party_game/games/story/prebuilt"
+  @max_story_length 10_000
 
   def create(%Story{} = story \\ %Story{}, options \\ %{}) do
     case options["text"] do
-      nil ->
+      text when is_binary(text) and text != "" ->
+        truncated = String.slice(text, 0, @max_story_length)
+
+        case tokenize(truncated) do
+          tokens when is_list(tokens) ->
+            options = Map.put(options, "tokens", tokens)
+            Story.create_story(story, options)
+
+          _error ->
+            story = Story.create_story(story, options)
+            add_story(story)
+        end
+
+      _ ->
         story = Story.create_story(story, options)
         add_story(story)
-      _ ->
-        options = Map.put(options, "tokens", tokenize(options["text"]))
-        Story.create_story(story, options)
     end
   end
 
@@ -172,30 +183,42 @@ defmodule PartyGame.Games.Story.StoryGame do
         }
       ]
   """
-  def tokenize(input), do: tokenize(input, :text, "", 0, [])
+  def tokenize(input) when is_binary(input) do
+    if byte_size(input) > @max_story_length do
+      "error: story exceeds maximum length of #{@max_story_length} bytes"
+    else
+      tokenize(input, :text, [], 0, [])
+    end
+  end
 
-  def tokenize(<<"[", rest::binary>>, :text, text, id, acc),
-    do: tokenize(rest, "", id + 1, [text(id, text) | acc])
+  def tokenize(_), do: "error: invalid story input"
+
+  def tokenize(<<"[", rest::binary>>, :text, text_acc, id, acc),
+    do: tokenize(rest, [], id + 1, [text(id, iodata_to_str(text_acc)) | acc])
 
   def tokenize(<<"]", rest::binary>>, :text, _, _, _),
     do: "error: excess closing bracket near " <> String.slice(rest, 0, 10)
 
-  def tokenize(<<r::binary-size(1), rest::binary>>, :text, text, id, acc),
-    do: tokenize(rest, :text, text <> r, id, acc)
+  def tokenize(<<r::binary-size(1), rest::binary>>, :text, text_acc, id, acc),
+    do: tokenize(rest, :text, [r | text_acc], id, acc)
 
-  def tokenize(_, :text, text, id, acc), do: Enum.reverse([text(id, text) | acc])
+  def tokenize(_, :text, text_acc, id, acc),
+    do: Enum.reverse([text(id, iodata_to_str(text_acc)) | acc])
 
   def tokenize(<<"[", rest::binary>>, _, _, _),
     do: "error: nested opening bracket near" <> String.slice(rest, 0, 10)
 
   def tokenize("", rest, _, _),
-    do: "error: missing closing bracket near " <> String.slice(rest, 0, 10)
+    do: "error: missing closing bracket near " <> String.slice(iodata_to_str(rest), 0, 10)
 
-  def tokenize(<<"]", rest::binary>>, concat_str, id, acc),
-    do: tokenize(rest, :text, "", id + 1, [input(id, concat_str) | acc])
+  def tokenize(<<"]", rest::binary>>, concat_acc, id, acc),
+    do: tokenize(rest, :text, [], id + 1, [input(id, iodata_to_str(concat_acc)) | acc])
 
-  def tokenize(<<s::binary-size(1), rest::binary>>, concat_str, id, acc),
-    do: tokenize(rest, concat_str <> s, id, acc)
+  def tokenize(<<s::binary-size(1), rest::binary>>, concat_acc, id, acc),
+    do: tokenize(rest, [s | concat_acc], id, acc)
+
+  defp iodata_to_str(acc) when is_list(acc), do: acc |> Enum.reverse() |> IO.iodata_to_binary()
+  defp iodata_to_str(str) when is_binary(str), do: str
 
   def story() do
     story_path = Enum.take_random(prebuilt_stories(), 1)

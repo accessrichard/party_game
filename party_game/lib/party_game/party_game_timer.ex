@@ -6,6 +6,8 @@ defmodule PartyGame.PartyGameTimer do
   use GenServer
 
   @name __MODULE__
+  @min_time_ms 1_000
+  @max_time_ms 3_600_000
 
   ## Client API
 
@@ -39,7 +41,8 @@ defmodule PartyGame.PartyGameTimer do
       cancel(state, key)
     end
 
-    timer = Process.send_after(self(), {:timer_completed, key, mfa}, time)
+    clamped_time = clamp_time(time)
+    timer = Process.send_after(self(), {:timer_completed, key, mfa}, clamped_time)
     new_state = put_timer(state, key, mfa, timer)
     {:reply, {:ok, DateTime.utc_now()}, new_state}
   end
@@ -68,12 +71,19 @@ defmodule PartyGame.PartyGameTimer do
 
       {:ok, mfa} ->
 
-        Logger.debug("Timer completed for #{mfa.function} #{mfa.args}")
+        Logger.debug("Timer completed for #{mfa.function} #{inspect(mfa.args)}")
 
-        Task.start_link(fn -> apply(mfa.module, mfa.function, mfa.args) end)
+        Task.Supervisor.start_child(PartyGame.TaskSupervisor, fn ->
+          apply(mfa.module, mfa.function, mfa.args)
+        end)
+
         {:noreply, drop_timer(state, key)}
     end
   end
+
+  defp clamp_time(time) when is_integer(time), do: time |> max(@min_time_ms) |> min(@max_time_ms)
+  defp clamp_time(time) when is_float(time), do: time |> round() |> clamp_time()
+  defp clamp_time(_), do: @min_time_ms
 
   defp drop_timer(state, key) do
     %{state | timers: Map.delete(state.timers, key)}

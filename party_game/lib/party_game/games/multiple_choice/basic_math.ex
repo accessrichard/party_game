@@ -4,7 +4,10 @@ defmodule PartyGame.Games.MultipleChoice.BasicMath do
   def new(game, options \\ %{}) do
     type = Map.get(options, :type, "")
 
-    number_questions = Map.get(game.game_room.game.settings, :rounds, 10)
+    number_questions =
+      game.game_room.game.settings
+      |> Map.get(:rounds, 10)
+      |> clamp_rounds()
     case type do
       "addition" ->
         Enum.take_random(new_addition(number_questions), number_questions)
@@ -230,4 +233,7 @@ defmodule PartyGame.Games.MultipleChoice.BasicMath do
         new
     end
   end
+
+  defp clamp_rounds(n) when is_integer(n), do: n |> max(1) |> min(50)
+  defp clamp_rounds(_), do: 10
 end

@@ -11,5 +11,8 @@ import Config
 # before starting your production server.
 #config :party_game, PartyGameWeb.Endpoint, cache_static_manifest: "priv/static/cache_manifest.json"
 
-# Do not print debug messages in production
-config :logger, level: :debug
+
+# Enforce Secure cookies and enable analytics only in production builds
+config :party_game,
+  secure_cookies: true,
+  enable_analytics: true

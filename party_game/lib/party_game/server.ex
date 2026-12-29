@@ -1,4 +1,5 @@
 defmodule PartyGame.Server do
+  require Logger
   use GenServer, restart: :transient
   alias PartyGame.Game.GameRoom
 
@@ -6,17 +7,27 @@ defmodule PartyGame.Server do
 
   @supervisor PartyGame.Game.Supervisor
 
+  @max_rooms 500
+  @max_room_name_attempts 20
+
   @fifteen_minute_timeout 900_000
 
   @five_minutes_in_ms 300_000
 
   def start(%GameRoom{} = game) do
-    opts = [
-      game: game,
-      name: {:via, Registry, {@registry, game.room_name}}
-    ]
+    %{workers: worker_count} = DynamicSupervisor.count_children(@supervisor)
+    max_rooms = Application.get_env(:party_game, :max_rooms, @max_rooms)
 
-    DynamicSupervisor.start_child(@supervisor, {__MODULE__, opts})
+    if worker_count >= max_rooms do
+      {:error, :max_rooms_reached}
+    else
+      opts = [
+        game: game,
+        name: {:via, Registry, {@registry, game.room_name}}
+      ]
+
+      DynamicSupervisor.start_child(@supervisor, {__MODULE__, opts})
+    end
   end
 
   def stop(room_name) do
@@ -56,11 +67,17 @@ defmodule PartyGame.Server do
     GenServer.call(via_tuple(room_name), :ping)
   end
 
-  def room_name() do
+  def room_name(attempt \\ 0)
+
+  def room_name(attempt) when attempt >= @max_room_name_attempts do
+    random_string(8)
+  end
+
+  def room_name(attempt) do
     rand = random_string(room_name_length())
 
     case lookup(rand) do
-      {:ok, _} -> room_name()
+      {:ok, _} -> room_name(attempt + 1)
       {:error, _} -> rand
     end
   end
@@ -106,7 +123,7 @@ defmodule PartyGame.Server do
   @impl true
   def handle_info(:timeout, {game, :active}) do
     lobby = PartyGameWeb.LobbyChannel.channel_name()
-    IO.inspect("Timeout")
+    Logger.debug("Idle timeout warning for room #{game.room_name}")
 
     PartyGameWeb.Endpoint.broadcast!(
       "#{lobby}#{game.room_name}",

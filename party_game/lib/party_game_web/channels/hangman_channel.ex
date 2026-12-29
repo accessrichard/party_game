@@ -8,6 +8,9 @@ defmodule PartyGameWeb.HangmanChannel do
     alias PartyGame.Games.Hangman.HangmanGame
 
     @channel_name "hangman:"
+    @max_words 200
+    @max_word_length 100
+    @max_guess_length 100
 
     @impl true
     def join(@channel_name <> room_name, payload, socket) do
@@ -69,11 +72,13 @@ defmodule PartyGameWeb.HangmanChannel do
     end
 
     @impl true
-    def handle_in("guess", payload, socket) do
+    def handle_in("guess", %{"guess" => guess} = payload, socket) when is_binary(guess) do
       over? = Map.get(payload, "isOver", false)
+      trimmed_guess = String.slice(guess, 0, @max_guess_length)
+
       game_room =
         Server.get_game(game_code(socket.topic))
-        |> HangmanGame.guess(Map.get(payload, "guess"))
+        |> HangmanGame.guess(trimmed_guess)
         |> Server.update_game()
 
       broadcast(socket, "handle_guess", %{
@@ -101,11 +106,24 @@ defmodule PartyGameWeb.HangmanChannel do
 
 
   def new_game(game_room, payload) do
-    words = Map.get(payload, "words", [])
+    words =
+      payload
+      |> Map.get("words", [])
+      |> sanitize_words()
+
     settings = Map.get(payload, "settings", %{})
     game = HangmanGame.new(%{name: "hangman", words: words, settings: settings})
     Lobby.set_game(game_room, game)
   end
+
+  defp sanitize_words(words) when is_list(words) do
+    words
+    |> Enum.take(@max_words)
+    |> Enum.filter(&is_binary/1)
+    |> Enum.map(&String.slice(&1, 0, @max_word_length))
+  end
+
+  defp sanitize_words(_), do: []
 
   def new_game_view(game_room) do
     %{

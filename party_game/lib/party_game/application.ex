@@ -15,6 +15,7 @@ defmodule PartyGame.Application do
       PartyGameWeb.Endpoint,
       PartyGameWeb.Presence,
       PartyGame.ChannelWatcher,
+      {Task.Supervisor, name: PartyGame.TaskSupervisor},
       PartyGame.PartyGameTimer,
       # Start a worker by calling: PartyGame.Worker.start_link(arg)
       # {PartyGame.Worker, arg}

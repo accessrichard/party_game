@@ -7,12 +7,16 @@ defmodule PartyGameWeb.Endpoint do
   @session_options [
     store: :cookie,
     key: "_party_game_key",
-    signing_salt: "BvJBnS6J"
+    signing_salt: "BvJBnS6J",
+    same_site: "Lax",
+    http_only: true,
+    secure: Application.compile_env(:party_game, :secure_cookies, false)
   ]
 
   socket "/socket", PartyGameWeb.UserSocket,
-  websocket: true,
-  longpoll: false
+    websocket: [max_frame_size: 65_536],
+    longpoll: false,
+    max_channels_per_transport: 20
 
   socket "/live", Phoenix.LiveView.Socket, websocket: [connect_info: [session: @session_options]]
 
@@ -40,8 +44,9 @@ defmodule PartyGameWeb.Endpoint do
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, {:multipart, length: 1_000_000, file_length: 1_000_000}, :json],
     pass: ["*/*"],
+    length: 1_000_000,
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

@@ -9,16 +9,38 @@ defmodule PartyGameWeb.Router do
     HomeController
   }
 
+  @csp_header [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://www.google-analytics.com",
+    "font-src 'self' data:",
+    "connect-src 'self' ws: wss: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'"
+  ]
+  |> Enum.join("; ")
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
     plug :put_root_layout, html: {PartyGameWeb.Layouts, :root}
     plug :protect_from_forgery
-    plug :put_secure_browser_headers
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" => @csp_header,
+      "x-frame-options" => "DENY",
+      "x-content-type-options" => "nosniff",
+      "referrer-policy" => "strict-origin-when-cross-origin",
+      "permissions-policy" => "camera=(), microphone=(), geolocation=()"
+    }
   end
 
   pipeline :api do
     plug :accepts, ["json"]
+    plug PartyGameWeb.Plugs.RateLimit, max_requests: 60, window_ms: 60_000
   end
 
   scope "/api" do

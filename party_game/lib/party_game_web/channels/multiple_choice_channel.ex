@@ -12,6 +12,8 @@ defmodule PartyGameWeb.MultipleChoiceChannel do
   alias PartyGame.PartyGameTimer
 
   @channel_name "game:"
+  @max_rounds 50
+  @max_client_questions 100
 
   @impl true
   def join(@channel_name <> room_name, payload, socket) do
@@ -56,16 +58,22 @@ defmodule PartyGameWeb.MultipleChoiceChannel do
   @impl true
   def handle_in("new_game", payload, socket) do
     Logger.debug("New Multiple Choice Game #{socket.topic}")
-    client_form = Map.get(payload, "game")
+    client_form = Map.get(payload, "game", %{})
     game_name = Map.get(client_form, "name")
     game_location = Map.get(client_form, "location")
-    settings = Map.get(payload, "settings")
-    rounds = Map.get(settings, "rounds", 10)
+    settings = Map.get(payload, "settings", %{})
+    rounds = clamp_rounds(Map.get(settings, "rounds", 10))
     server_game = Server.get_game(game_code(socket.topic))
 
     game_room =
       if game_location == "client" do
-        multiple_choice = MultipleChoice.create_game(MultipleChoice.new(), client_form)
+        bounded_form =
+          Map.update(client_form, "questions", [], fn
+            qs when is_list(qs) -> Enum.take(qs, @max_client_questions)
+            _ -> []
+          end)
+
+        multiple_choice = MultipleChoice.create_game(MultipleChoice.new(), bounded_form)
         %{server_game | game: multiple_choice}
       else
         multiple_choice = MultipleChoice.create_game(MultipleChoice.new(), %{})
@@ -313,4 +321,15 @@ defmodule PartyGameWeb.MultipleChoiceChannel do
     game_code = "#{@channel_name}#{game_room.room_name}"
     PartyGame.PartyGameTimer.cancel_timer(game_code)
   end
+
+  defp clamp_rounds(n) when is_integer(n), do: n |> max(1) |> min(@max_rounds)
+
+  defp clamp_rounds(n) when is_binary(n) do
+    case Integer.parse(n) do
+      {val, ""} -> clamp_rounds(val)
+      _ -> 10
+    end
+  end
+
+  defp clamp_rounds(_), do: 10
 end

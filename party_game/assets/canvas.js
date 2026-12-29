@@ -181,33 +181,53 @@ window.onload = function () {
     syncColors();
   }
 
+  const VALID_COLOR_REGEX = /^(?:#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+  const isValidCoord = (n) => typeof n === "number" && Number.isFinite(n) && n >= -10000 && n <= 10000;
+
   function onCommand(command) {
-    if (command.op === "assign") {
-      context[command.command] = command.value;
+    if (!command || typeof command !== "object") {
       return;
     }
 
-    if (command.command === "resize") {
-      resize(command.value, store.displays, canvas);
-      return;
-    }
-
-    if (command.command === "lineTo") {
-      command.value.forEach((val) => {
-        context.lineTo(val[0], val[1]);
-      });
-      return;
-    }
-
-    if (command.command === "clearRect") {
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-
-    if (command.op === "function") {
-      command.value == null
-        ? context[command.command]()
-        : context[command.command](...command.value);
+    switch (command.command) {
+      case "strokeStyle":
+        if (typeof command.value === "string" && VALID_COLOR_REGEX.test(command.value)) {
+          context.strokeStyle = command.value;
+        }
+        break;
+      case "resize":
+        if (command.value && typeof command.value === "object" && command.value.display
+            && isValidCoord(command.value.display.width) && isValidCoord(command.value.display.height)) {
+          resize(command.value, store.displays, canvas);
+        }
+        break;
+      case "beginPath":
+        context.beginPath();
+        break;
+      case "moveTo":
+        if (Array.isArray(command.value) && command.value.length === 2
+            && isValidCoord(command.value[0]) && isValidCoord(command.value[1])) {
+          context.moveTo(command.value[0], command.value[1]);
+        }
+        break;
+      case "lineTo":
+        if (Array.isArray(command.value)) {
+          command.value.slice(0, 2000).forEach((val) => {
+            if (Array.isArray(val) && val.length === 2
+                && isValidCoord(val[0]) && isValidCoord(val[1])) {
+              context.lineTo(val[0], val[1]);
+            }
+          });
+        }
+        break;
+      case "stroke":
+        context.stroke();
+        break;
+      case "clearRect":
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        break;
+      default:
+        break;
     }
   }
 
