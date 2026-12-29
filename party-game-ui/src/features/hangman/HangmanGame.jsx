@@ -3,9 +3,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { handleGuess, handleNewGame, introSceneReset, returnToLobby, reset } from './hangmanSlice';
 import { usePhoenixChannel, usePhoenixEvents, sendEvent } from '../phoenix/usePhoenix';
 import { channelPush } from '../phoenix/phoenixMiddleware';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { HangmanView } from './hangmanCanvas';
-import usePrevious from '../usePrevious';
 import useBackButtonBlock from '../useBackButtonBlock'
 import { push } from "redux-first-history";
 import { endGame, selectGameOwner } from '../lobby/lobbySlice';
@@ -34,7 +33,7 @@ const events = (topic) => [
 export default function HangmanGame() {
 
     const dispatch = useDispatch();
-    const [isStartGamePrompt, setIsStartGamePrompt] = useState(true);
+    const [isStartGamePrompt] = useState(true);
     const games = useSelector(state => state.creative.games);
     const playerName = useSelector(state => state.lobby.playerName);
     const gameCode = useSelector(state => state.lobby.gameCode);
@@ -49,17 +48,14 @@ export default function HangmanGame() {
     const forceQuit = useSelector(state => state.hangman.forceQuit);
     const isGameOwner = useSelector(selectGameOwner);
 
-    const prevWord = usePrevious(word);
-    const [isBackButtonBlocked, setIsBackButtonBlocked] = useState(true);
     const [isAnimating, setIsAnimating] = useState(false);
     const hangmanChannel = `hangman:${gameCode}`;
 
-    useBackButtonBlock(isBackButtonBlocked);
+    useBackButtonBlock(true);
     usePhoenixChannel(hangmanChannel, { name: playerName }, { persisted: false });
     usePhoenixEvents(hangmanChannel, events);
 
     useEffect(() => {
-        setIsStartGamePrompt(true);
         dispatch(channelPush({
             topic: `lobby:${gameCode}`,
             event: "presence_location",
@@ -98,7 +94,7 @@ export default function HangmanGame() {
         HangmanView.initialize(canvas, 0, canvas.height / 2, radius);
         HangmanView.animations.startGameScene(canvas.width / 4, canvas.width / 2, word, []);
         dispatch(introSceneReset());
-    }, [word, prevWord, startIntroScene, dispatch])
+    }, [word, startIntroScene, dispatch])
 
     useEffect(() => {
         if (!HangmanView.stickMan) {
@@ -157,7 +153,6 @@ export default function HangmanGame() {
     const onQuitClick = useCallback(() => {
         dispatch(channelPush(sendEvent(hangmanChannel, {}, "end_game")));
         dispatch(endGame());
-        setIsBackButtonBlocked(false);
         dispatch(push('/lobby'));
     }, [dispatch, hangmanChannel]);
 
@@ -167,12 +162,13 @@ export default function HangmanGame() {
         }
     }, [isGameOwner, dispatch, hangmanChannel, getGame]);
 
-    if (forceQuit) {
-        dispatch(reset());
-        dispatch(endGame());
-        setIsBackButtonBlocked(false);        
-        dispatch(push('/lobby'));
-    }
+    useEffect(() => {
+        if (forceQuit) {
+            dispatch(reset());
+            dispatch(endGame());
+            dispatch(push('/lobby'));
+        }
+    }, [forceQuit, dispatch]);
 
     if (!gameCode) {
         return <Navigate to="/" />
